@@ -116,9 +116,9 @@ Key design decisions:
 | 0 | Scaffold: Vite + React + TS + MUI + vitest, git init, README, CLAUDE.md | DONE |
 | 1 | Engine: cards, RNG, evaluator (+tests) | DONE |
 | 2 | Engine: game state machine, side pots, tournament driver (+tests) | DONE |
-| 3 | Agents: prompts, tools, parser, bot | TODO |
-| 4 | Agents: local LanguageModel, OpenAI, Anthropic providers | TODO |
-| 5 | Runner: async tournament loop, events, timeouts, stats | TODO |
+| 3 | Agents: prompts, tools, parser, bot | DONE |
+| 4 | Agents: local LanguageModel, OpenAI, Anthropic providers | DONE (untested against live APIs) |
+| 5 | Runner: async tournament loop, events, timeouts, stats | DONE |
 | 6 | UI: theme, table, seats, cards, chips, log, leaderboard | TODO |
 | 7 | UI: setup page (players, providers, prompts, keys), config import/export, URL config | TODO |
 | 8 | Record mode + `scripts/record.mjs` (Playwright video) | TODO |
@@ -144,17 +144,17 @@ Phase 2
 - [x] Tests: side pots, short all-in not reopening, heads-up order, chip conservation fuzz
 
 Phase 3–4
-- [ ] System prompt + custom strategy prompt
-- [ ] Tool schemas (JSON Schema) shared across providers
-- [ ] Bot strategy (hand strength + pot odds, configurable aggression)
-- [ ] LanguageModel: availability check, `responseConstraint` JSON schema, session per player, history in prompt
-- [ ] OpenAI: tool-call loop (max N iterations), JSON fallback
-- [ ] Anthropic: tool-call loop via SDK, `dangerouslyAllowBrowser`
-- [ ] Per-call timeout and abort
+- [x] System prompt + custom strategy prompt
+- [x] Tool schemas (JSON Schema) shared across providers
+- [x] Bot strategy (hand strength + pot odds, configurable aggression)
+- [x] LanguageModel: availability check, `responseConstraint` JSON schema, session per player, history in prompt
+- [x] OpenAI: tool-call loop (max N iterations), JSON fallback
+- [x] Anthropic: tool-call loop via SDK, `dangerouslyAllowBrowser`
+- [x] Per-call timeout and abort
 
 Phase 5–7
-- [ ] Runner with speed (ms delay), pause/resume, stop
-- [ ] Stats: decisions, avg latency, errors/fallbacks, VPIP-ish counters
+- [x] Runner with speed (ms delay), pause/resume, stop
+- [x] Stats: decisions, avg latency, errors/fallbacks, VPIP-ish counters
 - [ ] UI pages; responsive but fixed 16:9 table in record mode
 - [ ] Config JSON import/export; share link without keys
 
@@ -174,3 +174,4 @@ Phase 8–9
 ## 6. Session log
 
 - S1 (2026-12-14): Created plan; scaffolding; engine (cards/evaluator/game/pots/blinds/tournament) with 22 passing tests incl. fuzz.
+- S1: agents (bot, local LM, OpenAI, Anthropic), runner + config schema/load. 25 tests pass. Next: UI (phase 6).
