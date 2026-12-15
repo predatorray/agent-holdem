@@ -1,0 +1,181 @@
+import {
+  Autocomplete, Box, Card, CardContent, Collapse, FormControl, IconButton, InputLabel, MenuItem, Select, TextField, Tooltip, Typography,
+} from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
+import TuneIcon from '@mui/icons-material/Tune';
+import { useState } from 'react';
+import { DEFAULT_MODELS, type AgentConfig, type BotStyle, type ProviderKind } from '../agents/types';
+import { SEAT_COLORS } from '../config/schema';
+
+interface Props {
+  player: AgentConfig;
+  index: number;
+  canRemove: boolean;
+  onChange: (p: AgentConfig) => void;
+  onRemove: () => void;
+}
+
+const PROVIDERS: Array<{ value: ProviderKind; label: string }> = [
+  { value: 'local', label: 'Browser LanguageModel (on-device, free)' },
+  { value: 'openai', label: 'OpenAI / OpenAI-compatible API' },
+  { value: 'anthropic', label: 'Anthropic Claude API' },
+  { value: 'bot', label: 'Built-in rule bot (no AI)' },
+];
+
+const EFFORTS: Record<'openai' | 'anthropic', string[]> = {
+  openai: ['', 'minimal', 'low', 'medium', 'high'],
+  anthropic: ['', 'low', 'medium', 'high', 'xhigh', 'max'],
+};
+
+export function PlayerEditor({ player, index, canRemove, onChange, onRemove }: Props) {
+  const [advanced, setAdvanced] = useState(false);
+  const set = (patch: Partial<AgentConfig>) => onChange({ ...player, ...patch });
+  const isApi = player.provider === 'openai' || player.provider === 'anthropic';
+  return (
+    <Card variant="outlined" sx={{ borderLeft: `4px solid ${player.color}` }}>
+      <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, '&:last-child': { pb: 2 } }}>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          <Typography sx={{ color: 'text.secondary', fontWeight: 700, width: 22 }}>{index + 1}</Typography>
+          <TextField size="small" label="Name" value={player.name} onChange={(e) => set({ name: e.target.value.slice(0, 20) })} sx={{ width: 150 }} />
+          <FormControl size="small" sx={{ flex: 1, minWidth: 200 }}>
+            <InputLabel>Agent</InputLabel>
+            <Select label="Agent" value={player.provider} onChange={(e) => set({ provider: e.target.value as ProviderKind, model: undefined, effort: undefined })}>
+              {PROVIDERS.map((p) => (
+                <MenuItem key={p.value} value={p.value}>
+                  {p.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Tooltip title="Seat color">
+            <Box
+              component="button"
+              onClick={() => set({ color: SEAT_COLORS[(SEAT_COLORS.indexOf(player.color ?? '') + 1) % SEAT_COLORS.length] })}
+              sx={{ width: 26, height: 26, borderRadius: '50%', bgcolor: player.color, border: '2px solid rgba(255,255,255,.4)', cursor: 'pointer' }}
+            />
+          </Tooltip>
+          {player.provider !== 'bot' && (
+            <Tooltip title="Advanced options">
+              <IconButton size="small" onClick={() => setAdvanced((a) => !a)} color={advanced ? 'primary' : 'default'}>
+                <TuneIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          <Tooltip title="Remove player">
+            <span>
+              <IconButton size="small" onClick={onRemove} disabled={!canRemove}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Box>
+
+        {player.provider === 'bot' && (
+          <FormControl size="small" sx={{ width: 220 }}>
+            <InputLabel>Bot style</InputLabel>
+            <Select label="Bot style" value={player.botStyle ?? 'balanced'} onChange={(e) => set({ botStyle: e.target.value as BotStyle })}>
+              {['balanced', 'tight', 'loose', 'aggressive', 'random'].map((s) => (
+                <MenuItem key={s} value={s}>
+                  {s}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
+
+        {isApi && (
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            <Autocomplete
+              freeSolo
+              size="small"
+              options={DEFAULT_MODELS[player.provider]}
+              value={player.model ?? ''}
+              onInputChange={(_, v) => set({ model: v || undefined })}
+              sx={{ flex: 1, minWidth: 200 }}
+              renderInput={(params) => <TextField {...params} label="Model" placeholder={DEFAULT_MODELS[player.provider][0]} />}
+            />
+            <TextField
+              size="small"
+              type="password"
+              label="API key"
+              autoComplete="off"
+              value={player.apiKey ?? ''}
+              onChange={(e) => set({ apiKey: e.target.value.trim() || undefined })}
+              sx={{ flex: 1, minWidth: 200 }}
+              helperText="Stored only in this browser's localStorage"
+            />
+          </Box>
+        )}
+
+        {player.provider !== 'bot' && (
+          <TextField
+            size="small"
+            multiline
+            minRows={2}
+            maxRows={8}
+            label="Strategy prompt (optional)"
+            placeholder="e.g. Play tight-aggressive. Steal blinds from late position. Push/fold under 12 BB."
+            value={player.strategyPrompt ?? ''}
+            onChange={(e) => set({ strategyPrompt: e.target.value || undefined })}
+          />
+        )}
+
+        <Collapse in={advanced && player.provider !== 'bot'} unmountOnExit>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', pt: 0.5 }}>
+            {isApi && (
+              <TextField
+                size="small"
+                label="Base URL (optional)"
+                placeholder={player.provider === 'openai' ? 'https://api.openai.com/v1' : 'https://api.anthropic.com'}
+                value={player.baseUrl ?? ''}
+                onChange={(e) => set({ baseUrl: e.target.value.trim() || undefined })}
+                sx={{ flex: 2, minWidth: 260 }}
+              />
+            )}
+            {isApi && (
+              <FormControl size="small" sx={{ width: 140 }}>
+                <InputLabel>Effort</InputLabel>
+                <Select label="Effort" value={player.effort ?? ''} onChange={(e) => set({ effort: e.target.value || undefined })}>
+                  {EFFORTS[player.provider as 'openai' | 'anthropic'].map((x) => (
+                    <MenuItem key={x} value={x}>
+                      {x || 'default'}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
+            {player.provider !== 'anthropic' && (
+              <TextField
+                size="small"
+                type="number"
+                label="Temperature"
+                value={player.temperature ?? ''}
+                onChange={(e) => set({ temperature: e.target.value === '' ? undefined : Number(e.target.value) })}
+                slotProps={{ htmlInput: { step: 0.1, min: 0, max: 2 } }}
+                sx={{ width: 120 }}
+              />
+            )}
+            {isApi && (
+              <TextField
+                size="small"
+                type="number"
+                label="Max tokens"
+                value={player.maxTokens ?? ''}
+                onChange={(e) => set({ maxTokens: e.target.value === '' ? undefined : Number(e.target.value) })}
+                sx={{ width: 120 }}
+              />
+            )}
+            <TextField
+              size="small"
+              type="number"
+              label="Timeout (s)"
+              value={player.timeoutMs ? player.timeoutMs / 1000 : ''}
+              onChange={(e) => set({ timeoutMs: e.target.value === '' ? undefined : Number(e.target.value) * 1000 })}
+              sx={{ width: 120 }}
+            />
+          </Box>
+        </Collapse>
+      </CardContent>
+    </Card>
+  );
+}

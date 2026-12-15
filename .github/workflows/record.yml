@@ -1,0 +1,118 @@
+name: Record tournament
+
+# Manually triggered: plays a tournament in a headless browser and uploads a video + results.
+# API keys come from repository secrets (Settings → Secrets and variables → Actions):
+#   OPENAI_API_KEY, ANTHROPIC_API_KEY, optional OPENAI_BASE_URL.
+# To give players different keys, add secrets such as PLAYER_KEY_1 and set
+# "apiKeyEnv": "PLAYER_KEY_1" on that player; the PLAYER_KEY_1..4 secrets below are passed through.
+on:
+  workflow_dispatch:
+    inputs:
+      players:
+        description: 'Players JSON array. Fields: name, provider (local|openai|anthropic|bot), model, strategyPrompt, botStyle, effort, baseUrl, apiKeyEnv'
+        required: true
+        default: '[{"name":"Nano-1","provider":"local"},{"name":"Nano-2","provider":"local","strategyPrompt":"Play aggressively: raise often, bluff sometimes."},{"name":"TightBot","provider":"bot","botStyle":"tight"},{"name":"AggroBot","provider":"bot","botStyle":"aggressive"}]'
+      max_hands:
+        description: 'Stop after N hands (0 = play until one player has all chips)'
+        default: '30'
+      seed:
+        description: 'Seed (empty = random)'
+        default: ''
+      speed_ms:
+        description: 'Delay per action in ms (video pacing)'
+        default: '700'
+      starting_stack:
+        description: 'Starting stack'
+        default: '10000'
+      hands_per_level:
+        description: 'Hands per blind level'
+        default: '10'
+      title:
+        description: 'Title shown on the table'
+        default: "Agent Hold'em"
+      browser:
+        description: 'chromium (built-in LanguageModel unavailable → bot fallback) or chrome (experimental: tries Chrome built-in AI)'
+        type: choice
+        options: [chromium, chrome]
+        default: chromium
+      strict:
+        description: 'Fail instead of falling back to the bot when an agent cannot start'
+        type: boolean
+        default: false
+      timeout_min:
+        description: 'Hard time limit for the game (minutes)'
+        default: '60'
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - name: Free disk space (on-device model needs ~22 GB)
+        if: inputs.browser == 'chrome'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: Install browser
+        env:
+          BROWSER: ${{ inputs.browser }}
+        run: |
+          if [ "$BROWSER" = "chrome" ]; then
+            npx playwright install --with-deps chrome
+          else
+            npx playwright install --with-deps chromium
+          fi
+          sudo apt-get install -y ffmpeg xvfb
+
+      - name: Record
+        env:
+          PLAYERS: ${{ inputs.players }}
+          MAX_HANDS: ${{ inputs.max_hands }}
+          SEED: ${{ inputs.seed }}
+          SPEED_MS: ${{ inputs.speed_ms }}
+          STARTING_STACK: ${{ inputs.starting_stack }}
+          HANDS_PER_LEVEL: ${{ inputs.hands_per_level }}
+          TITLE: ${{ inputs.title }}
+          TIMEOUT_MIN: ${{ inputs.timeout_min }}
+          STRICT: ${{ inputs.strict && '1' || '' }}
+          BROWSER_CHANNEL: ${{ inputs.browser == 'chrome' && 'chrome' || '' }}
+          HEADED: ${{ inputs.browser == 'chrome' && '1' || '' }}
+          CHROME_USER_DATA_DIR: ${{ inputs.browser == 'chrome' && format('{0}/chrome-profile', runner.temp) || '' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PLAYER_KEY_1: ${{ secrets.PLAYER_KEY_1 }}
+          PLAYER_KEY_2: ${{ secrets.PLAYER_KEY_2 }}
+          PLAYER_KEY_3: ${{ secrets.PLAYER_KEY_3 }}
+          PLAYER_KEY_4: ${{ secrets.PLAYER_KEY_4 }}
+        run: |
+          if [ -n "$HEADED" ]; then
+            xvfb-run -a -s "-screen 0 1280x720x24" node scripts/record.mjs
+          else
+            node scripts/record.mjs
+          fi
+
+      - name: Upload recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tournament-recording-${{ github.run_number }}
+          path: |
+            recordings/tournament.mp4
+            recordings/tournament.webm
+            recordings/results.json
+            recordings/summary.md
+            recordings/final.png
+          if-no-files-found: warn

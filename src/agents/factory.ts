@@ -1,17 +1,15 @@
-import { AnthropicAgent } from './anthropic';
 import { BotAgent } from './bot';
-import { LocalModelAgent } from './localModel';
-import { OpenAIAgent } from './openai';
 import type { Agent, AgentConfig } from './types';
 
-export function createAgent(cfg: AgentConfig, seed: number): Agent {
+/** Providers are loaded lazily so the SDKs are only downloaded when used. */
+export async function createAgent(cfg: AgentConfig, seed: number): Promise<Agent> {
   switch (cfg.provider) {
     case 'local':
-      return new LocalModelAgent(cfg);
+      return new (await import('./localModel')).LocalModelAgent(cfg);
     case 'openai':
-      return new OpenAIAgent(cfg);
+      return new (await import('./openai')).OpenAIAgent(cfg);
     case 'anthropic':
-      return new AnthropicAgent(cfg);
+      return new (await import('./anthropic')).AnthropicAgent(cfg);
     case 'bot':
     default:
       return new BotAgent(cfg, seed);

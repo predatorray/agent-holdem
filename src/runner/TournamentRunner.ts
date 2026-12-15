@@ -266,7 +266,7 @@ export class TournamentRunner {
   private async prepareAgents() {
     this.emit({ status: 'preparing', statusMessage: 'Preparing agents…' });
     for (const cfg of this.config.players) {
-      let agent = createAgent(cfg, this.config.seed);
+      let agent = await createAgent(cfg, this.config.seed);
       if (agent.prepare) {
         try {
           const note = await agent.prepare((msg) => this.emit({ statusMessage: `${cfg.name}: ${msg}` }));
@@ -415,7 +415,8 @@ export class TournamentRunner {
       stats.decisions++;
       stats.errors++;
       stats.totalLatencyMs += performance.now() - started;
-      const msg = this.stopCtl.signal.aborted ? 'stopped' : (e as Error).message;
+      const full = this.stopCtl.signal.aborted ? 'stopped' : (e as Error).message;
+      const msg = full.length > 140 ? full.slice(0, 140) + '…' : full;
       if (!this.stopCtl.signal.aborted) this.log({ kind: 'error', text: `${cfg.name}: ${msg} → ${legal.canCheck ? 'check' : 'fold'}`, playerId });
       return { action: legal.canCheck ? { type: 'check' } : { type: 'fold' }, reasoning: `(error: ${msg})`, toolCalls: [] };
     } finally {

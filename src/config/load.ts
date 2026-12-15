@@ -6,6 +6,7 @@ declare global {
     __AGENT_HOLDEM_CONFIG__?: Partial<TournamentConfig>;
     __AGENT_HOLDEM_STATE__?: 'idle' | 'running' | 'finished' | 'error' | 'stopped';
     __AGENT_HOLDEM_RESULT__?: unknown;
+    __AGENT_HOLDEM_WAIT_FOR_CLICK__?: boolean;
   }
 }
 

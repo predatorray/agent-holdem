@@ -119,12 +119,12 @@ Key design decisions:
 | 3 | Agents: prompts, tools, parser, bot | DONE |
 | 4 | Agents: local LanguageModel, OpenAI, Anthropic providers | DONE (untested against live APIs) |
 | 5 | Runner: async tournament loop, events, timeouts, stats | DONE |
-| 6 | UI: theme, table, seats, cards, chips, log, leaderboard | TODO |
-| 7 | UI: setup page (players, providers, prompts, keys), config import/export, URL config | TODO |
-| 8 | Record mode + `scripts/record.mjs` (Playwright video) | TODO |
-| 9 | GitHub workflows: deploy.yml, record.yml | TODO |
-| 10 | Verification: unit tests, build, local record run, screenshots | TODO |
-| 11 | Docs: README usage, config reference, benchmark notes | TODO |
+| 6 | UI: theme, table, seats, cards, chips, log, leaderboard | DONE |
+| 7 | UI: setup page (players, providers, prompts, keys), config import/export, URL config | DONE |
+| 8 | Record mode + `scripts/record.mjs` (Playwright video) | DONE |
+| 9 | GitHub workflows: deploy.yml, record.yml | DONE |
+| 10 | Verification: unit tests, build, local record run, screenshots | DONE (live OpenAI/Anthropic/LanguageModel calls not tested: no keys/model in sandbox) |
+| 11 | Docs: README usage, config reference, benchmark notes | DONE |
 
 ### Phase details / checklists
 
@@ -155,13 +155,13 @@ Phase 3–4
 Phase 5–7
 - [x] Runner with speed (ms delay), pause/resume, stop
 - [x] Stats: decisions, avg latency, errors/fallbacks, VPIP-ish counters
-- [ ] UI pages; responsive but fixed 16:9 table in record mode
-- [ ] Config JSON import/export; share link without keys
+- [x] UI pages; responsive but fixed 16:9 table in record mode
+- [x] Config JSON import/export; share link without keys
 
 Phase 8–9
-- [ ] record.mjs: static server for dist, Chromium (or Chrome channel for LanguageModel), video 1280×720, timeout guard, mp4 via ffmpeg
-- [ ] record.yml inputs: `players` (JSON), `max_hands`, `seed`, `speed_ms`, `starting_stack`; secrets `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`
-- [ ] deploy.yml: Pages with `base` from repo name
+- [x] record.mjs: static server for dist, Chromium (or Chrome channel for LanguageModel), video 1280×720, timeout guard, mp4 via ffmpeg
+- [x] record.yml inputs: `players` (JSON), `max_hands`, `seed`, `speed_ms`, `starting_stack`, `hands_per_level`, `title`, `browser`, `strict`; secrets `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_BASE_URL`, `PLAYER_KEY_1..4` (explicit mapping only — never dump all secrets)
+- [x] deploy.yml: Pages; Vite base is relative (`./`) so no repo-name config needed
 
 ## 5. Known constraints / notes
 
@@ -175,3 +175,12 @@ Phase 8–9
 
 - S1 (2026-12-14): Created plan; scaffolding; engine (cards/evaluator/game/pots/blinds/tournament) with 22 passing tests incl. fuzz.
 - S1: agents (bot, local LM, OpenAI, Anthropic), runner + config schema/load. 25 tests pass. Next: UI (phase 6).
+- S1: UI (setup, 16:9 scaled table canvas, leaderboard, log, results), record.mjs (verified: 91-hand bot tournament → mp4), workflows, README, CLAUDE.md, mock-server tests for OpenAI/Anthropic tool loops. 27 tests pass.
+
+## 7. Next ideas (not started)
+
+- Verify against live APIs (OpenAI, Anthropic, Chrome built-in AI) and tune prompts/timeouts.
+- Multi-tournament benchmark mode (N seeds, rotate seats, aggregate placings/ELO) + workflow matrix.
+- Per-decision transcript export (prompts, tool calls, raw outputs) for analysis.
+- Hand replayer from results JSON; sound/animation polish; i18n.
+- Prompt caching for Anthropic system prompt + tools (stable prefix).

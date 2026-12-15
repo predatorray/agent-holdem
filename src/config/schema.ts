@@ -27,7 +27,7 @@ export interface TournamentConfig {
 
 export const SEAT_COLORS = ['#ef5350', '#42a5f5', '#66bb6a', '#ffa726', '#ab47bc', '#26c6da', '#ec407a', '#d4e157', '#8d6e63', '#78909c'];
 
-const NAMES = ['Ada', 'Blaise', 'Claude', 'Dijkstra', 'Euler', 'Fermat', 'Gauss', 'Hopper', 'Isaac', 'Jules'];
+const NAMES = ['Ada', 'Blaise', 'Cantor', 'Dijkstra', 'Euler', 'Fermat', 'Gauss', 'Hopper', 'Ito', 'Jacobi'];
 
 export function newPlayer(i: number, provider: ProviderKind = 'local'): AgentConfig {
   return {
