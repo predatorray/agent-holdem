@@ -1,11 +1,14 @@
 import type { AnteType } from '../engine/blinds';
 import type { AgentConfig, ProviderKind } from '../agents/types';
+import { getPersona, pickPersonas } from '../agents/personas';
 
 export interface TournamentConfig {
   /** Title shown on the table (e.g. "Benchmark #3"). */
   title?: string;
   players: AgentConfig[];
   startingStack: number;
+  /** Starting stack measured in level-1 big blinds (100 = deep, 20–30 = turbo). */
+  startingBigBlinds: number;
   handsPerLevel: number;
   anteType: AnteType;
   seed: number;
@@ -46,6 +49,7 @@ export function defaultConfig(): TournamentConfig {
       i >= 2 ? { ...p, botStyle: i === 2 ? 'tight' : 'aggressive' } : p,
     ),
     startingStack: 10000,
+    startingBigBlinds: 100,
     handsPerLevel: 10,
     anteType: 'bigBlind',
     seed: Math.floor(Math.random() * 1e9),
@@ -58,16 +62,29 @@ export function defaultConfig(): TournamentConfig {
 }
 
 /** Fill defaults and sanitize a (possibly partial / user-supplied) config. */
-export function normalizeConfig(input: Partial<TournamentConfig> & { players?: Array<Partial<AgentConfig>> }): TournamentConfig {
+export function normalizeConfig(input: Omit<Partial<TournamentConfig>, 'players'> & { players?: Array<Partial<AgentConfig>> }): TournamentConfig {
   const d = defaultConfig();
   const players = (input.players?.length ? input.players : d.players).slice(0, 10).map((p, i) => {
     const base = newPlayer(i, (p.provider as ProviderKind) ?? 'local');
     const merged: AgentConfig = { ...base, ...p } as AgentConfig;
     if (!merged.id) merged.id = base.id;
+    if (!p.name && merged.persona && merged.persona !== 'random') merged.name = getPersona(merged.persona)?.name ?? base.name;
     if (!merged.name) merged.name = base.name;
     if (!merged.color) merged.color = base.color;
     return merged;
   });
+  // Resolve "random" characters to concrete, distinct ones (deterministic for the seed).
+  const seedForPersonas = Number.isFinite(Number(input.seed)) ? Number(input.seed) >>> 0 : d.seed;
+  const randoms = players.filter((p) => p.persona === 'random');
+  if (randoms.length) {
+    const picks = pickPersonas(randoms.length, seedForPersonas, players.map((p) => p.persona ?? '').filter((x) => x !== 'random'));
+    randoms.forEach((p, i) => {
+      const original = input.players?.find((q) => q.id === p.id) ?? input.players?.[players.indexOf(p)];
+      p.persona = picks[i].id;
+      if (!original?.name) p.name = picks[i].name;
+    });
+  }
+  for (const p of players) if (p.persona && !getPersona(p.persona)) delete p.persona;
   // Ensure unique ids and names.
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
@@ -88,6 +105,7 @@ export function normalizeConfig(input: Partial<TournamentConfig> & { players?: A
     title: input.title ?? d.title,
     players,
     startingStack: num(input.startingStack, d.startingStack, 100, 1e9),
+    startingBigBlinds: num(input.startingBigBlinds, 100, 5, 1000),
     handsPerLevel: num(input.handsPerLevel, d.handsPerLevel, 1, 1000),
     anteType: input.anteType === 'classic' || input.anteType === 'none' || input.anteType === 'bigBlind' ? input.anteType : d.anteType,
     seed: num(input.seed, d.seed, 0, 2 ** 32 - 1),

@@ -116,6 +116,7 @@ export class TournamentRunner {
     this.tournament = new Tournament({
       players: config.players.map((p) => ({ id: p.id, name: p.name })),
       startingStack: config.startingStack,
+      startingBigBlinds: config.startingBigBlinds,
       handsPerLevel: config.handsPerLevel,
       anteType: config.anteType,
       seed: config.seed,
@@ -253,7 +254,8 @@ export class TournamentRunner {
         await sleep(this.speedMs * 2.5, this.stopCtl.signal);
       }
       if (this.stopCtl.signal.aborted) return null;
-      this.log({ kind: 'info', text: `Tournament finished after ${t.handsPlayed} hands. Winner: ${t.standings()[0].name}` });
+      const byLimit = t.players.filter((p) => p.stack > 0).length > 1;
+      this.log({ kind: 'info', text: byLimit ? `Hand limit reached after ${t.handsPlayed} hands. Chip leader: ${t.standings()[0].name}` : `Tournament finished after ${t.handsPlayed} hands. Winner: ${t.standings()[0].name}` });
       this.emit({ status: 'finished', finished: true, seats: this.seatInfo(), thinkingId: null });
       return this.result();
     } catch (e) {

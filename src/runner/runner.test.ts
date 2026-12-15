@@ -52,3 +52,28 @@ describe('describeHoldings', () => {
     expect(describeHoldings(['Ah', 'Kh'], ['7h', '5h', '2h'])).toBe('Flush, Ace high');
   });
 });
+
+import { PERSONAS } from '../agents/personas';
+import { buildSystemPrompt } from '../agents/prompts';
+describe('personas', () => {
+  it('resolves random characters to distinct ones, deterministically', () => {
+    const mk = () => normalizeConfig({ seed: 7, players: [0, 1, 2].map(() => ({ provider: 'local' as const, persona: 'random' })) });
+    const a = mk();
+    const ids = a.players.map((p) => p.persona);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every((id) => PERSONAS.some((p) => p.id === id))).toBe(true);
+    expect(mk().players.map((p) => p.persona)).toEqual(ids);
+    // Default names come from the character.
+    expect(a.players.map((p) => p.name)).toEqual(ids.map((id) => PERSONAS.find((p) => p.id === id)!.name));
+    // Prompt contains the character, and re-normalizing does not duplicate it.
+    const again = normalizeConfig(a);
+    expect(again.players.map((p) => p.persona)).toEqual(ids);
+    expect(buildSystemPrompt(again.players[0], 'json')).toContain('YOUR CHARACTER');
+  });
+
+  it('starting big blinds sets the first level', async () => {
+    const cfg = normalizeConfig({ startingStack: 3000, startingBigBlinds: 25, actionDelayMs: 0, maxHands: 1, seed: 1, players: [0, 1].map((i) => ({ id: 'b' + i, name: 'B' + i, provider: 'bot' as const })) });
+    const r = new TournamentRunner(cfg);
+    expect(r.getState().level.bigBlind).toBe(120);
+  });
+});

@@ -6,6 +6,7 @@ import TuneIcon from '@mui/icons-material/Tune';
 import { useState } from 'react';
 import { DEFAULT_MODELS, type AgentConfig, type BotStyle, type ProviderKind } from '../agents/types';
 import { SEAT_COLORS } from '../config/schema';
+import { PERSONAS, getPersona, pickPersonas } from '../agents/personas';
 
 interface Props {
   player: AgentConfig;
@@ -108,12 +109,43 @@ export function PlayerEditor({ player, index, canRemove, onChange, onRemove }: P
         )}
 
         {player.provider !== 'bot' && (
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+            <FormControl size="small" sx={{ flex: 1 }}>
+              <InputLabel>Character</InputLabel>
+              <Select
+                label="Character"
+                value={player.persona ?? ''}
+                onChange={(e) => {
+                  let id = e.target.value as string;
+                  if (id === 'random') id = pickPersonas(1, Math.floor(Math.random() * 1e9), player.persona ? [player.persona] : [])[0].id;
+                  const prev = player.persona ? getPersona(player.persona) : undefined;
+                  const next = id ? getPersona(id) : undefined;
+                  // Rename only if the name was the previous character's default.
+                  const rename = next && (!prev || player.name === prev.name);
+                  set({ persona: id || undefined, ...(rename ? { name: next!.name } : {}) });
+                }}
+              >
+                <MenuItem value="">
+                  <em>None (plain built-in prompt)</em>
+                </MenuItem>
+                <MenuItem value="random">🎲 Random character</MenuItem>
+                {PERSONAS.map((p) => (
+                  <MenuItem key={p.id} value={p.id}>
+                    {p.name} — {p.tagline}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+        )}
+
+        {player.provider !== 'bot' && (
           <TextField
             size="small"
             multiline
             minRows={2}
             maxRows={8}
-            label="Strategy prompt (optional)"
+            label={player.persona ? "Extra strategy prompt (optional, added after the character)" : "Strategy prompt (optional)"}
             placeholder="e.g. Play tight-aggressive. Steal blinds from late position. Push/fold under 12 BB."
             value={player.strategyPrompt ?? ''}
             onChange={(e) => set({ strategyPrompt: e.target.value || undefined })}

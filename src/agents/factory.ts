@@ -1,4 +1,5 @@
 import { BotAgent } from './bot';
+import { getPersona } from './personas';
 import type { Agent, AgentConfig } from './types';
 
 /** Providers are loaded lazily so the SDKs are only downloaded when used. */
@@ -17,6 +18,12 @@ export async function createAgent(cfg: AgentConfig, seed: number): Promise<Agent
 }
 
 export function providerLabel(cfg: AgentConfig): string {
+  const persona = cfg.persona ? getPersona(cfg.persona) : undefined;
+  const base = baseLabel(cfg);
+  return persona ? `${persona.tagline.split(' — ')[0]} · ${base}` : base;
+}
+
+function baseLabel(cfg: AgentConfig): string {
   switch (cfg.provider) {
     case 'local':
       return 'Browser LM';

@@ -16,6 +16,8 @@ export interface AgentConfig {
   baseUrl?: string;
   /** Player-specific strategy, appended to the built-in system prompt. */
   strategyPrompt?: string;
+  /** Character preset id from personas.ts (or "random" before config normalization). */
+  persona?: string;
   temperature?: number;
   /** OpenAI reasoning models: minimal|low|medium|high. Anthropic: low|medium|high|xhigh|max. */
   effort?: string;

@@ -199,7 +199,7 @@ function Seat({ seat, player, x, y, position, thinking, lastAction, revealed, wi
           )}
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Typography noWrap sx={{ fontSize: 11.5, color: '#90a4ae', maxWidth: 120, textAlign: 'left' }} title={seat.providerLabel}>
+          <Typography noWrap sx={{ fontSize: 11.5, color: '#90a4ae', maxWidth: 135, textAlign: 'left' }} title={seat.providerLabel}>
             {seat.providerLabel}
             {seat.note ? ' · fallback' : ''}
           </Typography>

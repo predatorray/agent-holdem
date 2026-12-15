@@ -40,7 +40,7 @@ export function SetupPage({ config, onChange, onStart }: Props) {
   const set = (patch: Partial<TournamentConfig>) => onChange({ ...config, ...patch });
   const usesLocal = config.players.some((p) => p.provider === 'local');
   const missingKeys = config.players.filter((p) => (p.provider === 'openai' || p.provider === 'anthropic') && !p.apiKey && !p.baseUrl);
-  const lvl1 = defaultStructure(config.startingStack)[0];
+  const lvl1 = defaultStructure(config.startingStack, config.startingBigBlinds)[0];
 
   const copy = async (text: string, msg: string) => {
     try {
@@ -167,7 +167,15 @@ export function SetupPage({ config, onChange, onStart }: Props) {
               label="Starting stack"
               value={config.startingStack}
               onChange={(e) => set({ startingStack: Number(e.target.value) })}
-              helperText={`Level 1 blinds ${lvl1.smallBlind}/${lvl1.bigBlind} (100 BB)`}
+              helperText={`Level 1 blinds ${lvl1.smallBlind}/${lvl1.bigBlind}`}
+            />
+            <TextField
+              size="small"
+              type="number"
+              label="Starting big blinds"
+              value={config.startingBigBlinds}
+              onChange={(e) => set({ startingBigBlinds: Number(e.target.value) })}
+              helperText="100 = deep & slow · 20–30 = turbo, more all-ins"
             />
             <TextField size="small" type="number" label="Hands per blind level" value={config.handsPerLevel} onChange={(e) => set({ handsPerLevel: Number(e.target.value) })} />
             <FormControl size="small">

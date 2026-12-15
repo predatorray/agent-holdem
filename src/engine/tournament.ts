@@ -15,6 +15,8 @@ export interface TournamentPlayer {
 export interface TournamentOptions {
   players: Array<{ id: string; name: string }>;
   startingStack: number;
+  /** Starting stack in level-1 big blinds (default 100). */
+  startingBigBlinds?: number;
   structure?: BlindLevel[];
   handsPerLevel: number;
   anteType: AnteType;
@@ -45,7 +47,7 @@ export class Tournament {
     if (opts.players.length > 10) throw new Error('At most 10 players per table');
     this.options = opts;
     this.rng = createRng(opts.seed);
-    this.structure = opts.structure ?? defaultStructure(opts.startingStack);
+    this.structure = opts.structure ?? defaultStructure(opts.startingStack, opts.startingBigBlinds ?? 100);
     this.players = opts.players.map((p, seat) => ({ id: p.id, name: p.name, seat, stack: opts.startingStack }));
     // Draw for the button.
     this.buttonSeat = Math.floor(this.rng() * this.players.length);

@@ -124,6 +124,7 @@ Key design decisions:
 | 8 | Record mode + `scripts/record.mjs` (Playwright video) | DONE |
 | 9 | GitHub workflows: deploy.yml, record.yml | DONE |
 | 10 | Verification: unit tests, build, local record run, screenshots | DONE (LanguageModel verified with real Gemini Nano; live OpenAI/Anthropic not tested: no keys) |
+| 13 | Characters (personas.ts, UI picker, `persona` in players JSON incl. random) + startingBigBlinds (turbo) + chip-leader banner for hand-limit endings | DONE |
 | 12 | Integration tests: Playwright app e2e + real LanguageModel suite, Chrome AI launch fix, CI workflow | DONE |
 | 11 | Docs: README usage, config reference, benchmark notes | DONE |
 
@@ -187,7 +188,11 @@ Phase 8–9
   Playwright integration tests (`tests/integration`: app e2e + LanguageModel suite), `ci.yml`,
   hand description in the player view (helps Nano read its hand). All suites pass with the real model.
 
+- S3 (2026-12-15): Added 6 characters + turbo stacks; recorded 3 Gemini Nano characters (no bot) to the end.
+
 ## 7. Next ideas (not started)
+
+- Replay mode: record decisions first, render the video afterwards at a fixed pace (removes model latency dead air).
 
 - Verify against live APIs (OpenAI, Anthropic) and tune prompts/timeouts.
 - Improve Gemini Nano play: shorter prompt, explicit pot odds, few-shot examples.

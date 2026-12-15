@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       players:
-        description: 'Players JSON array. Fields: name, provider (local|openai|anthropic|bot), model, strategyPrompt, botStyle, effort, baseUrl, apiKeyEnv'
+        description: 'Players JSON array. Fields: name, provider (local|openai|anthropic|bot), model, persona (maniac|shark|cowboy|bluffer|bully|robot|random), strategyPrompt, botStyle, effort, baseUrl, apiKeyEnv'
         required: true
         default: '[{"name":"Nano-1","provider":"local"},{"name":"Nano-2","provider":"local","strategyPrompt":"Play aggressively: raise often, bluff sometimes."},{"name":"TightBot","provider":"bot","botStyle":"tight"},{"name":"AggroBot","provider":"bot","botStyle":"aggressive"}]'
       max_hands:
@@ -24,6 +24,9 @@ on:
       starting_stack:
         description: 'Starting stack'
         default: '10000'
+      starting_bbs:
+        description: 'Starting stack in big blinds (100 = deep, 25 = turbo with more all-ins)'
+        default: '100'
       hands_per_level:
         description: 'Hands per blind level'
         default: '10'
@@ -91,6 +94,7 @@ jobs:
           SPEED_MS: ${{ inputs.speed_ms }}
           STARTING_STACK: ${{ inputs.starting_stack }}
           HANDS_PER_LEVEL: ${{ inputs.hands_per_level }}
+          STARTING_BBS: ${{ inputs.starting_bbs }}
           TITLE: ${{ inputs.title }}
           TIMEOUT_MIN: ${{ inputs.timeout_min }}
           STRICT: ${{ inputs.strict && '1' || '' }}

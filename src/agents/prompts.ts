@@ -1,3 +1,4 @@
+import { getPersona } from './personas';
 import type { AgentConfig } from './types';
 import { renderViewText, type PlayerView } from './view';
 
@@ -23,6 +24,8 @@ export const JSON_INSTRUCTIONS = `RESPONSE FORMAT: Reply with ONLY a JSON object
 export function buildSystemPrompt(cfg: AgentConfig, mode: 'tools' | 'json'): string {
   const parts = [BASE_SYSTEM_PROMPT, mode === 'tools' ? TOOL_INSTRUCTIONS : JSON_INSTRUCTIONS];
   parts.push(`Your player name is "${cfg.name}".`);
+  const persona = cfg.persona ? getPersona(cfg.persona) : undefined;
+  if (persona) parts.push(`YOUR CHARACTER (stay in character):\n${persona.prompt}`);
   if (cfg.strategyPrompt?.trim()) {
     parts.push(`YOUR STRATEGY (from your owner — follow it):\n${cfg.strategyPrompt.trim()}`);
   }

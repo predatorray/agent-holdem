@@ -6,10 +6,12 @@
  *
  * Options (CLI flag or env var):
  *   --players <json|@file>     PLAYERS        Player list (AgentConfig[]). Default: 2 local + 2 bots.
+ *                              A player may set "persona": "maniac" | "shark" | "cowboy" | "bluffer" | "bully" | "robot" | "random".
  *   --hands <n>                MAX_HANDS      Stop after n hands (0 = until one winner). Default 0.
  *   --seed <n>                 SEED           Deterministic seed. Default random.
  *   --speed <ms>               SPEED_MS       Delay per action. Default 700.
  *   --stack <n>                STARTING_STACK Default 10000.
+ *   --bbs <n>                  STARTING_BBS   Starting stack in big blinds (100 deep, 20–30 turbo). Default 100.
  *   --hands-per-level <n>      HANDS_PER_LEVEL Default 10.
  *   --title <text>             TITLE
  *   --out <dir>                OUT_DIR        Default recordings/
@@ -85,6 +87,7 @@ const config = {
   title: arg('title', 'TITLE', "Agent Hold'em"),
   players,
   startingStack: Number(arg('stack', 'STARTING_STACK', 10000)),
+  startingBigBlinds: Number(arg('bbs', 'STARTING_BBS', 100)),
   handsPerLevel: Number(arg('hands-per-level', 'HANDS_PER_LEVEL', 10)),
   maxHands: Number(arg('hands', 'MAX_HANDS', 0)),
   seed: Number(arg('seed', 'SEED', Math.floor(Math.random() * 1e9))),

@@ -147,11 +147,15 @@ function Stat({ label, value }: { label: string; value: string }) {
 function WinnerBanner({ state }: { state: RunnerState }) {
   const winner = state.seats.find((s) => s.place === 1);
   if (!winner) return null;
+  // More than one player with chips → the game ended at the hand limit, not by elimination.
+  const byLimit = state.seats.filter((s) => s.stack > 0).length > 1;
   return (
     <Box sx={{ position: 'absolute', left: '50%', top: 488, transform: 'translateX(-50%)', textAlign: 'center', bgcolor: 'rgba(0,0,0,.75)', border: '2px solid #ffca28', borderRadius: 3, px: 4, py: 1.5 }}>
-      <Typography sx={{ color: '#ffca28', fontWeight: 800, fontSize: 28 }}>🏆 {winner.name} wins!</Typography>
+      <Typography sx={{ color: '#ffca28', fontWeight: 800, fontSize: 28 }}>
+        {byLimit ? `${winner.name} leads on chips` : `🏆 ${winner.name} wins!`}
+      </Typography>
       <Typography sx={{ color: '#cfd8dc' }}>
-        {winner.providerLabel} · {state.handsPlayed} hands
+        {winner.providerLabel} · {byLimit ? `hand limit reached after ${state.handsPlayed} hands` : `${state.handsPlayed} hands`}
       </Typography>
     </Box>
   );

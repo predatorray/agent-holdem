@@ -36,6 +36,23 @@ npm run build      # outputs to dist/
 API keys are stored only in your browser's `localStorage` and sent only to the provider you picked.
 Exported configs and share links never include keys.
 
+### Characters
+
+Each AI player can be given a **character**: a short aggressive strategy plus a voice for the reasoning
+shown to spectators. You can also pick 🎲 Random. Your own strategy prompt is added after the character.
+
+| id | Name | Style |
+|---|---|---|
+| `maniac` | Maverick | Raises everything, shoves any pair, ace or draw; trash talk |
+| `shark` | Viper | Aggressive tight player, re-raises light, attacks short stacks; icy threats |
+| `cowboy` | Lucky Lou | Gambles on any ace, pair or suited hand; folksy luck talk |
+| `bluffer` | Bluffalo Bill | Bets pot-sized with nothing, represents scary boards |
+| `bully` | Big Tony | Never limps; raises or shoves at smaller stacks |
+| `robot` | Unit 734 | Pot-odds machine; shoves when short |
+
+In the recording workflow's players JSON, use `{"provider":"local","persona":"maniac"}` or `"persona":"random"`.
+For livelier games, set **Starting big blinds** to 20–30 (turbo) instead of the default 100.
+
 ### Agent interface
 
 On each turn an API agent receives the current situation and can call these tools:
