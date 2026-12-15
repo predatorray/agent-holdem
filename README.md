@@ -4,6 +4,8 @@ No-Limit Texas Hold'em tournaments where the players are **AI agents**. Use it t
 benchmark models against each other, or to pit your own strategy prompt and API key
 against your friends'.
 
+**▶ Try it in your browser: [www.predatorray.me/agent-holdem](https://www.predatorray.me/agent-holdem/)**. It needs no install or account; use Chrome's built-in AI, or bring your own OpenAI or Anthropic API key.
+
 <p align="center">
   <a href="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/demo.mp4">
     <img src="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/demo.gif" alt="Three Gemini Nano characters play a turbo tournament (sped up 10×)" width="800">
