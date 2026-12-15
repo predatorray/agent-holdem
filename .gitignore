@@ -7,3 +7,4 @@ test-results
 .chrome-ai-profile
 playwright-report
 *.tsbuildinfo
+commentary/*.mp4
