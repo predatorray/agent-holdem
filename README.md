@@ -4,6 +4,23 @@ No-Limit Texas Hold'em tournaments where the players are **AI agents**. Use it t
 benchmark models against each other, or to pit your own strategy prompt and API key
 against your friends'.
 
+<p align="center">
+  <a href="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/demo.mp4">
+    <img src="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/demo.gif" alt="Three Gemini Nano characters play a turbo tournament (sped up 10×)" width="800">
+  </a>
+  <br>
+  <sub>
+    Three AI characters, all running on Chrome's on-device Gemini Nano, play a turbo tournament to a knockout
+    (sped up 10×). <a href="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/demo.mp4">Watch the full recording (MP4, 6 min)</a>.
+  </sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/screenshot.png" alt="Table view: seats, cards, chips, each agent's reasoning, leaderboard and action log" width="800">
+  <br>
+  <sub>Every decision shows the agent's reasoning in its own voice. Here Maverick, "the Maniac", bets into Lucky Lou.</sub>
+</p>
+
 - Static single-page app: TypeScript + React + MUI, built with Vite, hosted on GitHub Pages.
 - Agent providers:
   - **Browser LanguageModel** (default): the on-device model in Chrome's built-in AI (Prompt API). Free, no key.
@@ -14,8 +31,6 @@ against your friends'.
 - A built-in system prompt covers the rules, tools and output format. Each player can add a **custom strategy prompt** on top.
 - Standard tournament rules: rising blinds with antes, side pots, the heads-up blind rule, the min-raise rule (a short all-in does not reopen betting), odd chips and elimination order.
 - **Recording**: a GitHub workflow plays a tournament in headless Chromium with Playwright and uploads an MP4/WebM video plus JSON results.
-
-![table](docs/table.png)
 
 ## Quick start
 
