@@ -16,10 +16,10 @@ CARD NOTATION: rank + suit, e.g. "As" = Ace of spades, "Td" = Ten of diamonds, "
 
 GENERAL ADVICE: Consider your position, stack size in big blinds, pot odds, opponents' tendencies, and the tournament situation (blinds rise, survival matters, short stacks should push/fold). Avoid folding when you can check for free.`;
 
-export const TOOL_INSTRUCTIONS = `TOOLS: You can call tools to inspect the game: get_game_state (current situation), get_hand_history (recent completed hands, including shown cards), get_opponent_stats (VPIP/PFR/aggression per player), get_tournament_info (blind structure, standings). The current situation is already given in the user message, so only call info tools if you need more. You MUST finish every turn by calling take_action exactly once with your decision. Keep "reasoning" to one or two short sentences — it is displayed to spectators.`;
+export const TOOL_INSTRUCTIONS = `TOOLS: You can call tools to inspect the game: get_game_state (current situation), get_hand_history (recent completed hands, including shown cards), get_opponent_stats (VPIP/PFR/aggression per player), get_tournament_info (blind structure, standings). The current situation is already given in the user message, so only call info tools if you need more. You MUST finish every turn by calling take_action exactly once with your decision. Keep "reasoning" to at most 25 words — it is displayed to spectators.`;
 
 export const JSON_INSTRUCTIONS = `RESPONSE FORMAT: Reply with ONLY a JSON object, no other text:
-{"reasoning": "<one or two short sentences>", "action": "fold" | "check" | "call" | "bet" | "raise" | "allin", "amount": <integer total bet for bet/raise, otherwise 0>}`;
+{"reasoning": "<at most 25 words>", "action": "fold" | "check" | "call" | "bet" | "raise" | "allin", "amount": <integer total bet for bet/raise, otherwise 0>}`;
 
 export function buildSystemPrompt(cfg: AgentConfig, mode: 'tools' | 'json'): string {
   const parts = [BASE_SYSTEM_PROMPT, mode === 'tools' ? TOOL_INSTRUCTIONS : JSON_INSTRUCTIONS];
@@ -40,7 +40,7 @@ export function buildTurnMessage(view: PlayerView, extra?: string): string {
 export const ACTION_SCHEMA = {
   type: 'object',
   properties: {
-    reasoning: { type: 'string', description: 'One or two short sentences explaining the decision (shown to spectators).' },
+    reasoning: { type: 'string', maxLength: 200, description: 'At most 25 words explaining the decision (shown to spectators).' },
     action: { type: 'string', enum: ['fold', 'check', 'call', 'bet', 'raise', 'allin'] },
     amount: {
       type: 'integer',
