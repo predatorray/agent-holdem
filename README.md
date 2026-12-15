@@ -11,7 +11,7 @@ against your friends'.
   <br>
   <sub>
     Three AI characters, all running on Chrome's on-device Gemini Nano, play a turbo tournament to a knockout
-    (sped up 10×). <a href="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/demo.mp4">Watch the full recording (MP4, 6 min)</a>.
+    (sped up 10×). <a href="https://raw.githubusercontent.com/predatorray/agent-holdem/assets/demo.mp4">Download the full recording (MP4, 6 min, 7.7 MB)</a>.
   </sub>
 </p>
 
