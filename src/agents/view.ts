@@ -1,4 +1,5 @@
-import type { Card } from '../engine/cards';
+import { type Card, RANK_NAME, rankValue } from '../engine/cards';
+import { evaluate } from '../engine/evaluator';
 import type { Hand } from '../engine/game';
 import type { Tournament } from '../engine/tournament';
 import type { HandEvent, LegalActions, Street } from '../engine/types';
@@ -12,6 +13,8 @@ export interface PlayerView {
     name: string;
     position: string;
     holeCards: Card[];
+    /** Plain description of the hand, e.g. "Pocket Aces" preflop or "Flush, Ace high" postflop. */
+    hand: string;
     stack: number;
     betThisStreet: number;
     stackInBigBlinds: number;
@@ -114,6 +117,7 @@ export function buildPlayerView(t: Tournament, hand: Hand, playerIndex: number, 
       name: p.name,
       position: pos[playerIndex],
       holeCards: p.hole.slice(),
+      hand: describeHoldings(p.hole, hand.board),
       stack: p.stack,
       betThisStreet: p.bet,
       stackInBigBlinds: Math.round((p.stack / hand.bigBlind) * 10) / 10,
@@ -144,11 +148,21 @@ export function buildPlayerView(t: Tournament, hand: Hand, playerIndex: number, 
   };
 }
 
+/** "Pocket Aces", "Ace-King suited", "Seven-Two offsuit" preflop; best made hand postflop. */
+export function describeHoldings(hole: Card[], board: Card[]): string {
+  if (hole.length !== 2) return '';
+  if (board.length >= 3) return evaluate([...hole, ...board]).name;
+  const [a, b] = hole.slice().sort((x, y) => rankValue(y) - rankValue(x));
+  const name = (c: Card) => RANK_NAME[c[0]];
+  if (a[0] === b[0]) return `Pocket ${name(a) === 'Six' ? 'Sixes' : name(a) + 's'}`;
+  return `${name(a)}-${name(b)} ${a[1] === b[1] ? 'suited' : 'offsuit'}`;
+}
+
 /** Compact text rendering of the view, used in prompts. */
 export function renderViewText(v: PlayerView): string {
   const lines: string[] = [];
   lines.push(`Hand #${v.handNumber} — ${v.street.toUpperCase()} — Level ${v.blinds.level}: blinds ${v.blinds.smallBlind}/${v.blinds.bigBlind}${v.blinds.ante ? ` ante ${v.blinds.ante}` : ''} (next level in ${v.blinds.handsUntilNextLevel} hands). Players remaining: ${v.playersRemaining}.`);
-  lines.push(`Your cards: ${v.you.holeCards.join(' ')} | Position: ${v.you.position} | Stack: ${v.you.stack} (${v.you.stackInBigBlinds} BB)`);
+  lines.push(`Your cards: ${v.you.holeCards.join(' ')} (${v.you.hand}) | Position: ${v.you.position} | Stack: ${v.you.stack} (${v.you.stackInBigBlinds} BB)`);
   lines.push(`Board: ${v.board.length ? v.board.join(' ') : '(none)'}`);
   lines.push(`Pot: ${v.pot} | Current bet: ${v.currentBet} | Your bet this street: ${v.you.betThisStreet} | To call: ${v.toCall}`);
   lines.push('Table (clockwise):');

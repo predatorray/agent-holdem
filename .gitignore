@@ -4,3 +4,5 @@ recordings
 test-results
 *.log
 .DS_Store
+.chrome-ai-profile
+playwright-report

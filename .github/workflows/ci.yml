@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      local_model:
+        description: 'Also try the LanguageModel integration tests with Google Chrome (experimental on hosted runners)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p .
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:integration:app
+        env:
+          CI: '1'
+
+  local-model:
+    if: github.event_name == 'workflow_dispatch' && inputs.local_model
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Free disk space (on-device model needs ~22 GB free)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - run: npx playwright install --with-deps chrome
+      - name: Download the on-device model
+        run: npm run setup:local-model
+      - name: LanguageModel integration tests
+        run: npm run test:local-model
+        env:
+          CI: '1'
+          REQUIRE_LOCAL_MODEL: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-model-test-results
+          path: test-results/
+          if-no-files-found: ignore

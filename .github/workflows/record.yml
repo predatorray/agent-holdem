@@ -31,7 +31,7 @@ on:
         description: 'Title shown on the table'
         default: "Agent Hold'em"
       browser:
-        description: 'chromium (built-in LanguageModel unavailable → bot fallback) or chrome (experimental: tries Chrome built-in AI)'
+        description: 'chromium (built-in LanguageModel unavailable → bot fallback) or chrome (experimental: downloads Chrome built-in AI model; needs a capable runner)'
         type: choice
         options: [chromium, chrome]
         default: chromium
@@ -76,6 +76,13 @@ jobs:
           fi
           sudo apt-get install -y ffmpeg xvfb
 
+      - name: Download Chrome's on-device model (best effort)
+        if: inputs.browser == 'chrome'
+        continue-on-error: true
+        env:
+          CHROME_AI_PROFILE: ${{ runner.temp }}/chrome-profile
+        run: npm run setup:local-model
+
       - name: Record
         env:
           PLAYERS: ${{ inputs.players }}
@@ -88,7 +95,6 @@ jobs:
           TIMEOUT_MIN: ${{ inputs.timeout_min }}
           STRICT: ${{ inputs.strict && '1' || '' }}
           BROWSER_CHANNEL: ${{ inputs.browser == 'chrome' && 'chrome' || '' }}
-          HEADED: ${{ inputs.browser == 'chrome' && '1' || '' }}
           CHROME_USER_DATA_DIR: ${{ inputs.browser == 'chrome' && format('{0}/chrome-profile', runner.temp) || '' }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
@@ -98,11 +104,7 @@ jobs:
           PLAYER_KEY_3: ${{ secrets.PLAYER_KEY_3 }}
           PLAYER_KEY_4: ${{ secrets.PLAYER_KEY_4 }}
         run: |
-          if [ -n "$HEADED" ]; then
-            xvfb-run -a -s "-screen 0 1280x720x24" node scripts/record.mjs
-          else
-            node scripts/record.mjs
-          fi
+          node scripts/record.mjs
 
       - name: Upload recording
         if: always()

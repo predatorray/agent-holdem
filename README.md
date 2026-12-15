@@ -54,9 +54,24 @@ The browser LanguageModel gets the same information in its prompt and answers wi
 
 ### Browser LanguageModel
 
-The on-device model needs desktop Chrome with built-in AI (Prompt API) and enough disk and memory
-for Gemini Nano. The setup page shows whether it's available. If it isn't, and
+The on-device model needs desktop Google Chrome with built-in AI (Prompt API) and enough disk and memory
+for Gemini Nano (Chrome asks for 16 GB RAM and 4 cores for CPU inference, or a GPU with more than 4 GB VRAM, and 22 GB of free disk).
+The setup page shows whether it's available. If it isn't, and
 "Replace agents that can't start" is on, those players are played by the built-in bot and marked "fallback".
+The first time, Chrome downloads the model (about 4 GB) when a game starts after a click.
+
+Gemini Nano is a small model. It produces valid, parseable decisions reliably, but its poker judgement is weak.
+In testing it raised pocket aces and bet a nut flush, but it also shoved 7-2 offsuit into an all-in and
+sometimes folded when it could check for free. Each decision takes about 6–8 s on a 4-core CPU.
+
+### Driving Chrome's built-in AI with Playwright
+
+Several of Playwright's default Chrome flags switch the on-device model off. The most important one is
+`--disable-features=…OptimizationHints…`, which stops the service that runs the model ("Unable to create a
+text session because the service is not running"). `--disable-field-trial-config` and
+`--disable-component-update` also block it. `scripts/chrome-ai.mjs` holds launch options that work; the
+recorder, the setup script and the integration tests all use it. You need branded Google Chrome:
+Playwright's Chromium and Chrome for Testing don't include the model.
 
 ## Deploying to GitHub Pages
 
@@ -90,22 +105,52 @@ To give players different keys, create secrets `PLAYER_KEY_1` to `PLAYER_KEY_4` 
 The run uploads an artifact with `tournament.mp4`, `tournament.webm`, `results.json`, `summary.md`
 and `final.png`. The results table also appears in the run summary.
 
-> **About the local model in CI:** GitHub-hosted runners have no GPU and limited disk, and Playwright's
-> Chromium does not ship the on-device model. With the default `chromium` browser, `local` players fall back
-> to the built-in bot. The `chrome` option installs Google Chrome, frees disk space and runs it headed under
-> Xvfb so that Chrome *can* try to download Gemini Nano. This is best-effort and may still fall back.
-> For a real on-device benchmark, run the recorder on your own machine (below).
+> **About the local model in CI:** Playwright's Chromium does not include the on-device model, so with the
+> default `chromium` browser, `local` players fall back to the built-in bot. The `chrome` option installs
+> Google Chrome, frees disk space and downloads Gemini Nano before recording. That works on a machine with
+> 16 GB RAM and 4 cores; it was verified on such a Linux machine in headless mode. Standard GitHub-hosted
+> Linux runners are right at that limit, so it may still fall back. A larger runner or your own machine is
+> the reliable option.
 
 ### Recording locally
 
 ```bash
 npm run build
 node scripts/record.mjs --players @players.json --hands 50 --seed 42 --speed 500 --out recordings
-# Use your installed Chrome (needed for the built-in LanguageModel), with a visible window:
-HEADED=1 node scripts/record.mjs --channel chrome --players @players.json
+# With real Gemini Nano players: download the model once into .chrome-ai-profile, then record with Chrome
+npm run setup:local-model
+node scripts/record.mjs --channel chrome --strict --players @players.json
 ```
 
 Run `node scripts/record.mjs --help` or read the header of `scripts/record.mjs` for all options.
+
+## Tests
+
+```bash
+npm test                      # unit tests (vitest): engine, runner, parser, mocked OpenAI/Anthropic loops
+npm run test:integration:app  # browser end-to-end (Playwright Chromium, bots only)
+npm run setup:local-model     # once: download Gemini Nano into .chrome-ai-profile (needs Google Chrome)
+npm run test:local-model      # integration tests against the real built-in LanguageModel
+```
+
+The LanguageModel suite (`tests/integration/local-model.spec.ts`):
+
+1. **Hand-crafted spots.** Pocket aces facing a raise, a free check in the big blind, 7-2 offsuit facing a
+   shove, and a flopped nut flush. Each spot runs through the real `LocalModelAgent`, and the test checks
+   that the decision is structured, parses, and is a legal action. A "poker sense" score is reported, and
+   `STRICT_POKER_SENSE=1` turns it into a pass/fail check.
+2. **Custom strategy prompt.** An "always shove" strategy reaches the model.
+3. **End-to-end.** The real app plays a short tournament with two Gemini Nano players and a bot. The test
+   requires no fallback, no errors, and that chips are conserved.
+
+The suite skips itself if Chrome or the model is missing. Set `REQUIRE_LOCAL_MODEL=1` to fail instead,
+or `LOCAL_MODEL_DOWNLOAD=1` to download the model during the run. Other environment variables:
+`CHROME_AI_PATH` (Chrome binary), `CHROME_AI_PROFILE` (profile directory, default `.chrome-ai-profile`),
+`LOCAL_MODEL_HANDS` (hands in the end-to-end test, default 3), and `HEADED=1`.
+
+`.github/workflows/ci.yml` runs the typecheck, unit tests and the app integration tests on each push and
+pull request. When you start it manually with `local_model: true`, it also tries the LanguageModel suite
+with Google Chrome.
 
 ## URL parameters
 

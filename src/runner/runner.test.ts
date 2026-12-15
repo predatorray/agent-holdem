@@ -42,3 +42,13 @@ describe('parse', () => {
     expect(parseDecisionText('hmm')).toBeNull();
   });
 });
+
+import { describeHoldings } from '../agents/view';
+describe('describeHoldings', () => {
+  it('names starting hands and made hands', () => {
+    expect(describeHoldings(['As', 'Ad'], [])).toBe('Pocket Aces');
+    expect(describeHoldings(['2s', '7d'], [])).toBe('Seven-Two offsuit');
+    expect(describeHoldings(['Kh', 'Ah'], [])).toBe('Ace-King suited');
+    expect(describeHoldings(['Ah', 'Kh'], ['7h', '5h', '2h'])).toBe('Flush, Ace high');
+  });
+});

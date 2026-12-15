@@ -123,7 +123,8 @@ Key design decisions:
 | 7 | UI: setup page (players, providers, prompts, keys), config import/export, URL config | DONE |
 | 8 | Record mode + `scripts/record.mjs` (Playwright video) | DONE |
 | 9 | GitHub workflows: deploy.yml, record.yml | DONE |
-| 10 | Verification: unit tests, build, local record run, screenshots | DONE (live OpenAI/Anthropic/LanguageModel calls not tested: no keys/model in sandbox) |
+| 10 | Verification: unit tests, build, local record run, screenshots | DONE (LanguageModel verified with real Gemini Nano; live OpenAI/Anthropic not tested: no keys) |
+| 12 | Integration tests: Playwright app e2e + real LanguageModel suite, Chrome AI launch fix, CI workflow | DONE |
 | 11 | Docs: README usage, config reference, benchmark notes | DONE |
 
 ### Phase details / checklists
@@ -165,10 +166,14 @@ Phase 8–9
 
 ## 5. Known constraints / notes
 
-- `LanguageModel` (Chrome built-in AI / Gemini Nano) needs Chrome 138+ and a
-  downloaded model; it is generally **not** available in headless CI. The app
-  detects this; the recording script falls back to the `bot` provider for such
-  players unless `--strict` is passed, and labels them "(fallback)".
+- `LanguageModel` (Chrome built-in AI / Gemini Nano) needs **branded Google Chrome** + the
+  downloaded model (~4 GB, kept in a persistent profile). Works headless under Playwright ONLY
+  with `scripts/chrome-ai.mjs` launch options (Playwright's default `--disable-features=…OptimizationHints…`,
+  `--disable-field-trial-config`, `--disable-component-update` kill it). Verified in the cloud
+  sandbox (4 cores / 16 GB RAM, CPU inference, Chrome 159): ~6–8 s per decision.
+- `create()` needs a user gesture while the model is "downloadable"; the recorder/setup script click the page.
+- The sandbox's `CHROME_PATH` points at Playwright Chromium → we use `CHROME_AI_PATH` instead.
+- Not available → app falls back to the `bot` provider unless strict, labelled "(fallback)".
 - No GitHub remote configured in the build session; push instructions in README.
 
 ## 6. Session log
@@ -177,9 +182,15 @@ Phase 8–9
 - S1: agents (bot, local LM, OpenAI, Anthropic), runner + config schema/load. 25 tests pass. Next: UI (phase 6).
 - S1: UI (setup, 16:9 scaled table canvas, leaderboard, log, results), record.mjs (verified: 91-hand bot tournament → mp4), workflows, README, CLAUDE.md, mock-server tests for OpenAI/Anthropic tool loops. 27 tests pass.
 
+- S2 (2026-12-15): Installed Google Chrome, found & fixed the Playwright flags that break built-in AI,
+  downloaded Gemini Nano, added `scripts/chrome-ai.mjs`, `scripts/setup-local-model.mjs`,
+  Playwright integration tests (`tests/integration`: app e2e + LanguageModel suite), `ci.yml`,
+  hand description in the player view (helps Nano read its hand). All suites pass with the real model.
+
 ## 7. Next ideas (not started)
 
-- Verify against live APIs (OpenAI, Anthropic, Chrome built-in AI) and tune prompts/timeouts.
+- Verify against live APIs (OpenAI, Anthropic) and tune prompts/timeouts.
+- Improve Gemini Nano play: shorter prompt, explicit pot odds, few-shot examples.
 - Multi-tournament benchmark mode (N seeds, rotate seats, aggregate placings/ELO) + workflow matrix.
 - Per-decision transcript export (prompts, tool calls, raw outputs) for analysis.
 - Hand replayer from results JSON; sound/animation polish; i18n.

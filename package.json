@@ -9,7 +9,11 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
-    "record": "node scripts/record.mjs"
+    "record": "node scripts/record.mjs",
+    "test:integration": "playwright test",
+    "test:integration:app": "playwright test --project=app",
+    "test:local-model": "playwright test --project=local-model",
+    "setup:local-model": "node scripts/setup-local-model.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -22,6 +26,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

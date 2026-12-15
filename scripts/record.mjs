@@ -16,6 +16,8 @@
  *   --timeout-min <n>          TIMEOUT_MIN    Hard limit for the whole run. Default 60.
  *   --url <url>                APP_URL        Use a deployed app instead of serving dist/.
  *   --channel <chrome|...>     BROWSER_CHANNEL Use an installed Chrome (needed for the built-in LanguageModel).
+ *                              Or set CHROME_AI_PATH. The model is kept in CHROME_AI_PROFILE (default .chrome-ai-profile);
+ *                              download it once with `npm run setup:local-model`.
  *   --strict                   STRICT=1       Fail instead of falling back to the bot when an agent can't start.
  *
  * API keys come from the environment only (never from the players JSON in CI):
@@ -28,6 +30,7 @@ import { existsSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { chromeAiLaunchOptions } from './chrome-ai.mjs';
 
 // ------------------------------------------------------------------ args
 const argv = process.argv.slice(2);
@@ -123,18 +126,16 @@ async function serveDist() {
 // ------------------------------------------------------------------ run
 await mkdir(outDir, { recursive: true });
 const { server, url } = appUrl ? { server: null, url: appUrl } : await serveDist();
-const launchOpts = {
-  headless: process.env.HEADED ? false : true,
-  args: [
-    '--autoplay-policy=no-user-gesture-required',
-    // Hints for Chrome's built-in AI (only effective with a real Chrome channel + downloaded model).
-    '--enable-features=OptimizationGuideOnDeviceModel:BypassPerfRequirement/true,PromptAPIForGeminiNano,PromptAPIForGeminiNanoMultimodalInput',
-    ...(process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(' ') : []),
-  ],
-};
-if (channel) launchOpts.channel = channel;
-if (process.env.PW_CHROMIUM_PATH) launchOpts.executablePath = process.env.PW_CHROMIUM_PATH;
-if (process.env.CHROME_USER_DATA_DIR) console.log('[record] using persistent profile', process.env.CHROME_USER_DATA_DIR);
+const headless = !process.env.HEADED;
+const extraArgs = ['--autoplay-policy=no-user-gesture-required', ...(process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(' ') : [])];
+// Branded Chrome (channel or CHROME_AI_PATH) → enable the built-in LanguageModel; see scripts/chrome-ai.mjs.
+const useChromeAi = !!channel || !!process.env.CHROME_AI_PATH;
+const launchOpts = useChromeAi
+  ? chromeAiLaunchOptions({ executablePath: process.env.CHROME_AI_PATH, channel, headless, extraArgs })
+  : { headless, args: extraArgs, ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}) };
+// The on-device model lives in the Chrome profile: reuse one so it is downloaded only once.
+const userDataDir = process.env.CHROME_USER_DATA_DIR || (useChromeAi ? resolve(process.env.CHROME_AI_PROFILE ?? '.chrome-ai-profile') : '');
+if (userDataDir) console.log('[record] using persistent profile', userDataDir);
 
 const videoDir = join(outDir, '.video');
 const contextOpts = {
@@ -143,8 +144,8 @@ const contextOpts = {
 };
 let browser = null;
 let context;
-if (process.env.CHROME_USER_DATA_DIR) {
-  context = await chromium.launchPersistentContext(process.env.CHROME_USER_DATA_DIR, { ...launchOpts, ...contextOpts });
+if (userDataDir) {
+  context = await chromium.launchPersistentContext(userDataDir, { ...launchOpts, ...contextOpts });
 } else {
   browser = await chromium.launch(launchOpts);
   context = await browser.newContext(contextOpts);
