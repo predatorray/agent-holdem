@@ -373,7 +373,10 @@ export class TournamentRunner {
       hand: hand.snapshot(), handsPlayed: t.handsPlayed, level: t.level, handsUntilNextLevel: t.handsUntilNextLevel,
       lastAction: {}, lastWinners: [], seats: this.seatInfo(),
     });
-    let eventCursor = hand.events.length;
+    // Skip only the opening events (hand start, blinds/antes). Anything after them — e.g. a board run out
+    // during start() because the blinds put everyone all-in — is still logged.
+    let eventCursor = 0;
+    while (eventCursor < hand.events.length && ['hand_start', 'post'].includes(hand.events[eventCursor].kind)) eventCursor++;
     const vpip = new Set<string>();
     const pfr = new Set<string>();
 
@@ -455,7 +458,16 @@ export class TournamentRunner {
       await sleep(this.speedMs * (dealt ? 1.5 : 1), this.stopCtl.signal);
     }
 
-    // Hand complete.
+    // Hand complete. Log any events not yet logged — e.g. a hand that ends without a single decision
+    // because blinds/antes put everyone all-in, so the board runs out inside hand.start().
+    for (const ev of hand.events.slice(eventCursor)) {
+      const text = describeEvent(ev, nameOf);
+      if (!text) continue;
+      if (ev.kind === 'street') this.log({ kind: 'street', text });
+      else if (ev.kind === 'award' || ev.kind === 'showdown') this.log({ kind: 'win', text });
+      else this.log({ kind: 'info', text });
+    }
+    eventCursor = hand.events.length;
     for (const id of vpip) this.state.stats[id].vpipHands++;
     for (const id of pfr) this.state.stats[id].pfrHands++;
     const winners = new Set<string>();

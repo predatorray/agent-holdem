@@ -96,3 +96,23 @@ describe('transcript', () => {
     expect(JSON.stringify(tr)).not.toContain('sk-secret');
   });
 });
+
+describe('log completeness', () => {
+  it('logs the result of hands that end without any decision (blinds put players all-in)', async () => {
+    let sawNoDecisionHand = false;
+    for (let seed = 1; seed <= 40 && !sawNoDecisionHand; seed++) {
+      const cfg = normalizeConfig({
+        players: [0, 1, 2].map((i) => ({ id: 'b' + i, name: 'B' + i, provider: 'bot' as const, botStyle: 'random' as const })),
+        startingStack: 100, startingBigBlinds: 5, handsPerLevel: 1, actionDelayMs: 0, seed,
+      });
+      const r = new TournamentRunner(cfg);
+      await r.run();
+      const tr = r.transcript();
+      for (const h of tr.hands) {
+        expect(tr.log.some((e) => e.handNumber === h.handNumber && e.kind === 'win'), `seed ${seed} hand ${h.handNumber} result logged`).toBe(true);
+        if (!tr.decisions.some((d) => d.handNumber === h.handNumber)) sawNoDecisionHand = true;
+      }
+    }
+    expect(sawNoDecisionHand).toBe(true);
+  });
+});

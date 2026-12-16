@@ -136,8 +136,17 @@ To give players different keys, create secrets `PLAYER_KEY_1` to `PLAYER_KEY_4` 
 `"apiKeyEnv": "PLAYER_KEY_1"` on a player. For other secret names, add them to the `env:` block of
 `.github/workflows/record.yml`.
 
-The run uploads an artifact with `tournament.mp4`, `tournament.webm`, `results.json`, `summary.md`
-and `final.png`. The results table also appears in the run summary.
+The run uploads an artifact with `tournament.mp4`, `tournament.webm`, `results.json`, `summary.md`,
+`final.png`, `transcript.json` and `transcript.md`. The results table also appears in the run summary.
+
+**The transcript** is the complete game record, with every time given as a position in the video:
+- **Hands:** every player's hole cards, the board, winners and eliminations.
+- **Decisions:** for each one, when the agent started thinking and when it acted, the model that answered,
+  latency, the tools it called, tokens used, the action and its reasoning, and any correction or error.
+- **Log:** the full action log.
+
+`transcript.md` is the same data in readable form. Give it to another agent to write commentary or a
+narration script for the video. API keys never appear in it.
 
 > **About the local model in CI:** Playwright's Chromium does not include the on-device model, so with the
 > default `chromium` browser, `local` players fall back to the built-in bot. The `chrome` option installs
@@ -157,6 +166,10 @@ node scripts/record.mjs --channel chrome --strict --players @players.json
 ```
 
 Run `node scripts/record.mjs --help` or read the header of `scripts/record.mjs` for all options.
+
+If you're behind an HTTPS proxy, the recorder passes `HTTPS_PROXY` to the browser and bypasses it only
+for its local game server (`RECORD_PROXY_BYPASS` overrides that). Set `RECORD_DEBUG_NET=1` to log the
+status of each model API call and any error body. Header values, and so keys, are never printed.
 
 ## Tests
 

@@ -33,6 +33,7 @@ import { extname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { chromeAiLaunchOptions } from './chrome-ai.mjs';
+import { renderTranscriptMd, toVideoTranscript } from './transcript-md.mjs';
 
 // ------------------------------------------------------------------ args
 const argv = process.argv.slice(2);
@@ -236,32 +237,9 @@ if (transcript) await writeTranscript(transcript);
 
 /** transcript.json (machine-readable) + transcript.md (human-readable), times as seconds into the video. */
 async function writeTranscript(tr) {
-  const vt = (ms) => (typeof ms === 'number' ? Math.max(0, Math.round((ms - videoStartedAt) / 100) / 10) : undefined);
-  const out = {
-    ...tr,
-    videoStartedAt,
-    note: 'videoTime = seconds from the start of tournament.mp4 / tournament.webm (±0.5 s).',
-    hands: tr.hands.map((h) => ({ ...h, videoStart: vt(h.startedAt), videoEnd: vt(h.endedAt) })),
-    decisions: tr.decisions.map((d) => ({ ...d, videoThinkingStart: vt(d.startedAt), videoTime: vt(d.time) })),
-    log: tr.log.map((e) => ({ ...e, videoTime: vt(e.time) })),
-  };
+  const out = toVideoTranscript(tr, videoStartedAt);
   await writeFile(join(outDir, 'transcript.json'), JSON.stringify(out, null, 2));
-  const mmss = (t) => (t === undefined ? '--:--' : `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(1).padStart(4, '0')}`);
-  const L = [`# ${tr.title ?? 'Tournament'} — transcript`, '', `Seed ${tr.seed}. Times are positions in the video (mm:ss).`, '', '## Players', ''];
-  for (const p of tr.players) L.push(`- **${p.name}**: ${p.provider}${p.model ? ` · ${p.model}` : ''}${p.effort ? ` · effort ${p.effort}` : ''}${p.persona ? ` · character ${p.persona}` : ''} → place ${p.place ?? '?'}, ${p.finalChips ?? '?'} chips`);
-  for (const h of out.hands) {
-    L.push('', `## Hand #${h.handNumber} (${mmss(h.videoStart)}–${mmss(h.videoEnd)}) · blinds ${h.smallBlind}/${h.bigBlind}${h.ante ? ` ante ${h.ante}` : ''} · button ${h.button}`, '');
-    L.push(h.players.map((p) => `${p.name} [${p.position}] ${p.holeCards.join(' ')} (${p.startStack}→${p.endStack ?? '?'})`).join(' · '), '');
-    for (const d of out.decisions.filter((x) => x.handNumber === h.handNumber)) {
-      const extra = [d.correction && `corrected: ${d.correction}`, d.error && `ERROR: ${d.error}`, d.toolCalls.length > 1 && `tools: ${d.toolCalls.map((c) => c.name).join(', ')}`]
-        .filter(Boolean)
-        .join('; ');
-      L.push(`- ${mmss(d.videoThinkingStart)}→${mmss(d.videoTime)} (${(d.latencyMs / 1000).toFixed(1)} s) **${d.player}** [${d.street}, ${d.holeCards.join(' ')}${d.board.length ? ` | ${d.board.join(' ')}` : ''}, pot ${d.pot}, to call ${d.toCall}]: **${d.action}**${extra ? ` _(${extra})_` : ''}`);
-      if (d.reasoning) L.push(`  > ${d.reasoning.replace(/\n+/g, ' ')}`);
-    }
-    for (const e of out.log.filter((x) => x.handNumber === h.handNumber && (x.kind === 'street' || x.kind === 'win' || x.kind === 'elim'))) L.push(`- ${mmss(e.videoTime)} ${e.text}`);
-  }
-  await writeFile(join(outDir, 'transcript.md'), L.join('\n') + '\n');
+  await writeFile(join(outDir, 'transcript.md'), renderTranscriptMd(out));
 }
 
 const lines = [`## Agent Hold'em recording`, '', `State: **${state}** · seed \`${config.seed}\` · duration ${Math.round((Date.now() - started) / 1000)}s`, ''];
