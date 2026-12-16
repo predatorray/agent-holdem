@@ -82,6 +82,9 @@ describe('provider tool loops (mock server)', () => {
     const reqs = seen.filter((s) => s.path.includes('/v1/messages'));
     expect(reqs).toHaveLength(2);
     expect(reqs[0].headers['anthropic-dangerous-direct-browser-access']).toBe('true');
+    // Browser requests must carry the key as x-api-key (Bearer is rejected for CORS requests).
+    expect(reqs[0].headers['x-api-key']).toBe('k');
+    expect(reqs[0].headers['authorization']).toBeUndefined();
     expect(reqs[0].body.tool_choice).toEqual({ type: 'auto' });
     // Second request carries the assistant turn unchanged + one user message with the tool_result.
     const msgs = reqs[1].body.messages;

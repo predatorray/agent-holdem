@@ -7,6 +7,8 @@ declare global {
     __AGENT_HOLDEM_STATE__?: 'idle' | 'running' | 'finished' | 'error' | 'stopped';
     __AGENT_HOLDEM_RESULT__?: unknown;
     __AGENT_HOLDEM_WAIT_FOR_CLICK__?: boolean;
+    /** Returns the full spectator transcript of the current/last tournament (no API keys). */
+    __AGENT_HOLDEM_TRANSCRIPT__?: () => unknown;
   }
 }
 

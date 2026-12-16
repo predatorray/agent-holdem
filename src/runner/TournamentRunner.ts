@@ -4,7 +4,7 @@ import type { BlindLevel } from '../engine/blinds';
 import type { ActionRequest, HandSnapshot, LegalActions } from '../engine/types';
 import { createAgent, providerLabel } from '../agents/factory';
 import { BotAgent } from '../agents/bot';
-import { buildPlayerView, describeEvent, type PlayerView } from '../agents/view';
+import { buildPlayerView, describeEvent, positionsForHand, type PlayerView } from '../agents/view';
 import type { Agent, AgentConfig, AgentDecision, InfoTools, OpponentStats } from '../agents/types';
 import type { TournamentConfig } from '../config/schema';
 
@@ -37,6 +37,58 @@ export interface LogEntry {
   playerId?: string;
   kind: 'info' | 'action' | 'street' | 'win' | 'error' | 'elim';
   reasoning?: string;
+  /** Wall-clock time (ms since epoch) when the entry was logged. */
+  time: number;
+}
+
+/** Spectator record of one hand (includes everyone's hole cards — never shown to agents). */
+export interface HandRecord {
+  handNumber: number;
+  startedAt: number;
+  endedAt?: number;
+  button: string;
+  smallBlind: number;
+  bigBlind: number;
+  ante: number;
+  players: Array<{ name: string; position: string; startStack: number; endStack?: number; holeCards: string[] }>;
+  board: string[];
+  winners: Array<{ names: string[]; amount: number; handName?: string }>;
+  eliminated: Array<{ name: string; place: number }>;
+}
+
+/** One agent decision with timing and model details. */
+export interface DecisionRecord {
+  handNumber: number;
+  street: string;
+  player: string;
+  startedAt: number;
+  time: number;
+  latencyMs: number;
+  model?: string;
+  holeCards: string[];
+  board: string[];
+  pot: number;
+  toCall: number;
+  stack: number;
+  action: string;
+  reasoning?: string;
+  correction?: string;
+  error?: string;
+  toolCalls: Array<{ name: string; args: unknown }>;
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
+export interface Transcript {
+  title?: string;
+  seed: number;
+  startedAt: number;
+  finishedAt?: number;
+  settings: Record<string, unknown>;
+  players: Array<{ name: string; provider: string; model?: string; persona?: string; strategyPrompt?: string; effort?: string; place?: number; finalChips?: number }>;
+  hands: HandRecord[];
+  decisions: DecisionRecord[];
+  log: LogEntry[];
 }
 
 export interface SeatInfo {
@@ -104,6 +156,12 @@ export class TournamentRunner {
   private state: RunnerState;
   private logId = 0;
   private history: string[] = [];
+  /** Complete log (the UI state keeps only the most recent entries). */
+  private fullLog: LogEntry[] = [];
+  private handRecords: HandRecord[] = [];
+  private decisionRecords: DecisionRecord[] = [];
+  private startedAt = Date.now();
+  private finishedAt?: number;
   private stopCtl = new AbortController();
   private pauseWaiters: Array<() => void> = [];
   private paused = false;
@@ -157,8 +215,9 @@ export class TournamentRunner {
     for (const l of this.listeners) l(this.state);
   }
 
-  private log(entry: Omit<LogEntry, 'id' | 'handNumber'> & { handNumber?: number }) {
-    const e: LogEntry = { id: ++this.logId, handNumber: entry.handNumber ?? this.tournament.currentHand?.handNumber ?? 0, ...entry };
+  private log(entry: Omit<LogEntry, 'id' | 'handNumber' | 'time'> & { handNumber?: number }) {
+    const e: LogEntry = { id: ++this.logId, handNumber: entry.handNumber ?? this.tournament.currentHand?.handNumber ?? 0, time: Date.now(), ...entry };
+    this.fullLog.push(e);
     const log = this.state.log.length > 400 ? this.state.log.slice(-300) : this.state.log.slice();
     log.push(e);
     this.state = { ...this.state, log };
@@ -256,6 +315,7 @@ export class TournamentRunner {
       if (this.stopCtl.signal.aborted) return null;
       const byLimit = t.players.filter((p) => p.stack > 0).length > 1;
       this.log({ kind: 'info', text: byLimit ? `Hand limit reached after ${t.handsPlayed} hands. Chip leader: ${t.standings()[0].name}` : `Tournament finished after ${t.handsPlayed} hands. Winner: ${t.standings()[0].name}` });
+      this.finishedAt = Date.now();
       this.emit({ status: 'finished', finished: true, seats: this.seatInfo(), thinkingId: null });
       return this.result();
     } catch (e) {
@@ -295,6 +355,20 @@ export class TournamentRunner {
     const nameOf = (id: string) => hand.players.find((p) => p.id === id)?.name ?? id;
     this.log({ kind: 'info', text: `— Hand #${hand.handNumber} · blinds ${hand.smallBlind}/${hand.bigBlind}${hand.ante ? ` · ante ${hand.ante}` : ''} · button ${hand.players[hand.buttonIndex].name}` });
     for (const p of hand.players) this.state.stats[p.id].handsDealt++;
+    const positions = positionsForHand(hand);
+    const record: HandRecord = {
+      handNumber: hand.handNumber,
+      startedAt: Date.now(),
+      button: hand.players[hand.buttonIndex].name,
+      smallBlind: hand.smallBlind,
+      bigBlind: hand.bigBlind,
+      ante: hand.ante,
+      players: hand.players.map((p, i) => ({ name: p.name, position: positions[i], startStack: p.startStack, holeCards: p.hole.slice() })),
+      board: [],
+      winners: [],
+      eliminated: [],
+    };
+    this.handRecords.push(record);
     this.emit({
       hand: hand.snapshot(), handsPlayed: t.handsPlayed, level: t.level, handsUntilNextLevel: t.handsUntilNextLevel,
       lastAction: {}, lastWinners: [], seats: this.seatInfo(),
@@ -312,8 +386,31 @@ export class TournamentRunner {
       const view = buildPlayerView(t, hand, idx, legal);
       this.emit({ thinkingId: player.id, hand: hand.snapshot() });
 
+      const decisionStarted = Date.now();
       const decision = await this.askAgent(player.id, view, legal, idx);
       const { action, note } = normalizeAction(legal, decision.action);
+      const decisionRecord: DecisionRecord = {
+        handNumber: hand.handNumber,
+        street: hand.street,
+        player: player.name,
+        startedAt: decisionStarted,
+        time: Date.now(),
+        latencyMs: Date.now() - decisionStarted,
+        model: decision.model,
+        holeCards: player.hole.slice(),
+        board: hand.board.slice(),
+        pot: hand.potTotal,
+        toCall: legal.callAmount,
+        stack: player.stack,
+        action: '',
+        reasoning: decision.reasoning,
+        correction: note,
+        error: decision.error,
+        toolCalls: decision.toolCalls.map((c) => ({ name: c.name, args: c.args })),
+        inputTokens: decision.usage?.inputTokens,
+        outputTokens: decision.usage?.outputTokens,
+      };
+      this.decisionRecords.push(decisionRecord);
       const stats = this.state.stats[player.id];
       if (note) stats.corrections++;
       if (hand.street === 'preflop') {
@@ -345,6 +442,8 @@ export class TournamentRunner {
         else this.log({ kind: 'info', text });
       }
       const actionText = describeEvent({ kind: 'action', playerId: player.id, street, action: applied }, () => '')!.trim();
+      decisionRecord.action = actionText;
+      decisionRecord.time = Date.now();
       this.emit({
         hand: hand.snapshot(),
         thinkingId: null,
@@ -371,7 +470,12 @@ export class TournamentRunner {
       this.state.stats[s.playerId].showdowns++;
       if (winners.has(s.playerId)) this.state.stats[s.playerId].showdownWins++;
     }
+    record.board = hand.board.slice();
+    record.winners = hand.awards.map((a) => ({ names: a.winners.map(nameOf), amount: a.amount, handName: a.handName }));
+    record.players.forEach((rp, i) => (rp.endStack = hand.players[i].stack));
+    record.endedAt = Date.now();
     const elims = t.completeHand();
+    record.eliminated = elims.map((e) => ({ name: nameOf(e.playerId), place: e.place }));
     for (const e of elims) this.log({ kind: 'elim', text: `${nameOf(e.playerId)} is eliminated in place #${e.place}` });
     this.history.push(this.summarizeHand(hand.handNumber, nameOf));
     this.emit({
@@ -420,11 +524,46 @@ export class TournamentRunner {
       const full = this.stopCtl.signal.aborted ? 'stopped' : (e as Error).message;
       const msg = full.length > 140 ? full.slice(0, 140) + '…' : full;
       if (!this.stopCtl.signal.aborted) this.log({ kind: 'error', text: `${cfg.name}: ${msg} → ${legal.canCheck ? 'check' : 'fold'}`, playerId });
-      return { action: legal.canCheck ? { type: 'check' } : { type: 'fold' }, reasoning: `(error: ${msg})`, toolCalls: [] };
+      return { action: legal.canCheck ? { type: 'check' } : { type: 'fold' }, reasoning: `(error: ${msg})`, toolCalls: [], error: full };
     } finally {
       clearTimeout(timer);
       this.stopCtl.signal.removeEventListener('abort', onStop);
     }
+  }
+
+  /** Full spectator transcript: every hand, decision and log entry with wall-clock times. No API keys. */
+  transcript(): Transcript {
+    const c = this.config;
+    return {
+      title: c.title,
+      seed: c.seed,
+      startedAt: this.startedAt,
+      finishedAt: this.finishedAt,
+      settings: {
+        startingStack: c.startingStack,
+        startingBigBlinds: c.startingBigBlinds,
+        handsPerLevel: c.handsPerLevel,
+        anteType: c.anteType,
+        maxHands: c.maxHands,
+        blindStructure: this.tournament.structure.slice(0, 8),
+      },
+      players: c.players.map((p) => {
+        const tp = this.tournament.players.find((q) => q.id === p.id);
+        return {
+          name: p.name,
+          provider: this.agentNotes.get(p.id) ? `${p.provider} (fallback: bot)` : p.provider,
+          model: p.provider === 'bot' ? p.botStyle : p.model,
+          persona: p.persona,
+          strategyPrompt: p.strategyPrompt,
+          effort: p.effort,
+          place: tp?.place,
+          finalChips: tp?.stack,
+        };
+      }),
+      hands: structuredClone(this.handRecords),
+      decisions: structuredClone(this.decisionRecords),
+      log: this.fullLog.slice(),
+    };
   }
 
   result(): TournamentResult {

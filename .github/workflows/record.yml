@@ -119,6 +119,8 @@ jobs:
             recordings/tournament.mp4
             recordings/tournament.webm
             recordings/results.json
+            recordings/transcript.json
+            recordings/transcript.md
             recordings/summary.md
             recordings/final.png
           if-no-files-found: warn

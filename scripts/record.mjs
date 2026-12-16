@@ -136,6 +136,10 @@ const useChromeAi = !!channel || !!process.env.CHROME_AI_PATH;
 const launchOpts = useChromeAi
   ? chromeAiLaunchOptions({ executablePath: process.env.CHROME_AI_PATH, channel, headless, extraArgs })
   : { headless, args: extraArgs, ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}) };
+// Honour HTTPS_PROXY (e.g. corporate or sandbox egress proxies): browsers launched by Playwright ignore it otherwise.
+const httpsProxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+// Only the local game server bypasses the proxy (RECORD_PROXY_BYPASS to override); NO_PROXY lists can contain API hosts.
+if (httpsProxy) launchOpts.proxy = { server: httpsProxy, bypass: process.env.RECORD_PROXY_BYPASS || 'localhost,127.0.0.1' };
 // The on-device model lives in the Chrome profile: reuse one so it is downloaded only once.
 const userDataDir = process.env.CHROME_USER_DATA_DIR || (useChromeAi ? resolve(process.env.CHROME_AI_PROFILE ?? '.chrome-ai-profile') : '');
 if (userDataDir) console.log('[record] using persistent profile', userDataDir);
@@ -155,6 +159,8 @@ if (userDataDir) {
 }
 
 const page = context.pages()[0] ?? (await context.newPage());
+// Video time 0 ≈ when the page (and its video) is created; transcript times are converted relative to this.
+const videoStartedAt = Date.now();
 await page.addInitScript((cfg) => {
   window.__AGENT_HOLDEM_CONFIG__ = cfg;
   window.__AGENT_HOLDEM_WAIT_FOR_CLICK__ = true;
@@ -163,6 +169,17 @@ page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning') console.log(`[page ${m.type()}] ${m.text()}`);
 });
 page.on('pageerror', (e) => console.log('[page error]', e.message));
+if (process.env.RECORD_DEBUG_NET) {
+  // Debug: log model API calls (status, header NAMES only — never values — and error bodies).
+  page.on('response', async (res) => {
+    const u = res.url();
+    if (!/api\.anthropic\.com|api\.openai\.com|openrouter\.ai|googleapis\.com/.test(u)) return;
+    const req = res.request();
+    const names = Object.keys(await req.allHeaders()).filter((h) => /auth|key|anthropic|origin/.test(h)).join(',');
+    const body = res.status() >= 400 ? (await res.text().catch(() => '')).slice(0, 300) : '';
+    console.log(`[net] ${req.method()} ${u.replace(/\?.*/, '')} → ${res.status()} [${names}] ${body}`);
+  });
+}
 
 const started = Date.now();
 console.log(`[record] seed=${config.seed} players=${players.map((p) => `${p.name ?? p.id}:${p.provider}${p.model ? '/' + p.model : ''}`).join(', ')}`);
@@ -194,6 +211,7 @@ if (state !== 'finished' && state !== 'error') {
 // Let the final state (winner banner) stay on screen.
 await page.waitForTimeout(4000);
 const result = await page.evaluate(() => window.__AGENT_HOLDEM_RESULT__ ?? null);
+const transcript = await page.evaluate(() => (window.__AGENT_HOLDEM_TRANSCRIPT__ ? window.__AGENT_HOLDEM_TRANSCRIPT__() : null)).catch(() => null);
 await page.screenshot({ path: join(outDir, 'final.png') });
 const video = page.video();
 await context.close();
@@ -214,6 +232,37 @@ if (ff.status === 0) mp4 = join(outDir, 'tournament.mp4');
 else console.warn('[record] ffmpeg conversion skipped:', ff.error?.message ?? ff.stderr?.toString().slice(0, 300));
 
 await writeFile(join(outDir, 'results.json'), JSON.stringify({ state, ...(result ?? {}) }, null, 2));
+if (transcript) await writeTranscript(transcript);
+
+/** transcript.json (machine-readable) + transcript.md (human-readable), times as seconds into the video. */
+async function writeTranscript(tr) {
+  const vt = (ms) => (typeof ms === 'number' ? Math.max(0, Math.round((ms - videoStartedAt) / 100) / 10) : undefined);
+  const out = {
+    ...tr,
+    videoStartedAt,
+    note: 'videoTime = seconds from the start of tournament.mp4 / tournament.webm (±0.5 s).',
+    hands: tr.hands.map((h) => ({ ...h, videoStart: vt(h.startedAt), videoEnd: vt(h.endedAt) })),
+    decisions: tr.decisions.map((d) => ({ ...d, videoThinkingStart: vt(d.startedAt), videoTime: vt(d.time) })),
+    log: tr.log.map((e) => ({ ...e, videoTime: vt(e.time) })),
+  };
+  await writeFile(join(outDir, 'transcript.json'), JSON.stringify(out, null, 2));
+  const mmss = (t) => (t === undefined ? '--:--' : `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(1).padStart(4, '0')}`);
+  const L = [`# ${tr.title ?? 'Tournament'} — transcript`, '', `Seed ${tr.seed}. Times are positions in the video (mm:ss).`, '', '## Players', ''];
+  for (const p of tr.players) L.push(`- **${p.name}**: ${p.provider}${p.model ? ` · ${p.model}` : ''}${p.effort ? ` · effort ${p.effort}` : ''}${p.persona ? ` · character ${p.persona}` : ''} → place ${p.place ?? '?'}, ${p.finalChips ?? '?'} chips`);
+  for (const h of out.hands) {
+    L.push('', `## Hand #${h.handNumber} (${mmss(h.videoStart)}–${mmss(h.videoEnd)}) · blinds ${h.smallBlind}/${h.bigBlind}${h.ante ? ` ante ${h.ante}` : ''} · button ${h.button}`, '');
+    L.push(h.players.map((p) => `${p.name} [${p.position}] ${p.holeCards.join(' ')} (${p.startStack}→${p.endStack ?? '?'})`).join(' · '), '');
+    for (const d of out.decisions.filter((x) => x.handNumber === h.handNumber)) {
+      const extra = [d.correction && `corrected: ${d.correction}`, d.error && `ERROR: ${d.error}`, d.toolCalls.length > 1 && `tools: ${d.toolCalls.map((c) => c.name).join(', ')}`]
+        .filter(Boolean)
+        .join('; ');
+      L.push(`- ${mmss(d.videoThinkingStart)}→${mmss(d.videoTime)} (${(d.latencyMs / 1000).toFixed(1)} s) **${d.player}** [${d.street}, ${d.holeCards.join(' ')}${d.board.length ? ` | ${d.board.join(' ')}` : ''}, pot ${d.pot}, to call ${d.toCall}]: **${d.action}**${extra ? ` _(${extra})_` : ''}`);
+      if (d.reasoning) L.push(`  > ${d.reasoning.replace(/\n+/g, ' ')}`);
+    }
+    for (const e of out.log.filter((x) => x.handNumber === h.handNumber && (x.kind === 'street' || x.kind === 'win' || x.kind === 'elim'))) L.push(`- ${mmss(e.videoTime)} ${e.text}`);
+  }
+  await writeFile(join(outDir, 'transcript.md'), L.join('\n') + '\n');
+}
 
 const lines = [`## Agent Hold'em recording`, '', `State: **${state}** · seed \`${config.seed}\` · duration ${Math.round((Date.now() - started) / 1000)}s`, ''];
 if (result?.standings) {

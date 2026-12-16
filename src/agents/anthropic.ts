@@ -29,7 +29,11 @@ export class AnthropicAgent implements Agent {
   constructor(config: AgentConfig) {
     this.config = config;
     this.client = new Anthropic({
-      apiKey: config.apiKey || null,
+      // Send the key as `x-api-key`. With `apiKey`, this SDK version sends `Authorization: Bearer`,
+      // which the API rejects for browser (CORS) requests: "x-api-key header is required".
+      apiKey: null,
+      authToken: null,
+      defaultHeaders: config.apiKey ? { 'x-api-key': config.apiKey } : undefined,
       baseURL: config.baseUrl || undefined,
       dangerouslyAllowBrowser: true,
       maxRetries: 2,

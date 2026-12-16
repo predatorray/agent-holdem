@@ -25,6 +25,7 @@ export function App() {
     setRunner(r);
     setResult(null);
     r.subscribe(setState);
+    window.__AGENT_HOLDEM_TRANSCRIPT__ = () => r.transcript();
     window.__AGENT_HOLDEM_STATE__ = 'running';
     r.run()
       .then((res) => {

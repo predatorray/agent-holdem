@@ -77,3 +77,22 @@ describe('personas', () => {
     expect(r.getState().level.bigBlind).toBe(120);
   });
 });
+
+describe('transcript', () => {
+  it('records every hand, decision and log entry with times, without API keys', async () => {
+    const cfg = normalizeConfig({
+      players: [0, 1, 2].map((i) => ({ id: 'b' + i, name: 'B' + i, provider: 'bot' as const, apiKey: 'sk-secret-should-not-appear' })),
+      maxHands: 4, actionDelayMs: 0, seed: 11,
+    });
+    const r = new TournamentRunner(cfg);
+    await r.run();
+    const tr = r.transcript();
+    expect(tr.hands).toHaveLength(4);
+    expect(tr.hands.every((h) => h.players.every((p) => p.holeCards.length === 2) && h.endedAt! >= h.startedAt)).toBe(true);
+    expect(tr.decisions.length).toBeGreaterThan(4);
+    expect(tr.decisions.every((d) => d.action && d.time >= d.startedAt)).toBe(true);
+    expect(tr.log.length).toBeGreaterThan(tr.decisions.length);
+    expect(tr.log.every((e) => typeof e.time === 'number')).toBe(true);
+    expect(JSON.stringify(tr)).not.toContain('sk-secret');
+  });
+});

@@ -50,6 +50,8 @@ export interface AgentDecision {
   usage?: { inputTokens: number; outputTokens: number };
   /** Model actually used (e.g., after a fallback). */
   model?: string;
+  /** Set by the runner when the agent failed and a default action was used. */
+  error?: string;
 }
 
 export interface DecisionContext {
@@ -89,7 +91,7 @@ export interface Agent {
 
 export const DEFAULT_MODELS: Record<ProviderKind, string[]> = {
   local: ['gemini-nano (browser)'],
-  openai: ['gpt-5.2', 'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o-mini', 'o4-mini'],
+  openai: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.5', 'gpt-5.4-mini'],
   anthropic: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
   bot: [],
 };
