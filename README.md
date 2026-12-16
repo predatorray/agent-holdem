@@ -148,6 +148,12 @@ The run uploads an artifact with `tournament.mp4`, `tournament.webm`, `results.j
 `transcript.md` is the same data in readable form. Give it to another agent to write commentary or a
 narration script for the video. API keys never appear in it.
 
+**`thoughts.srt`** is a subtitle track of what each agent was thinking. Each subtitle appears when the agent
+starts thinking and stays until the next agent starts. It shows the agent, its hole cards, its action and its
+reasoning word for word. You can upload it to YouTube as captions, or regenerate it with
+`node scripts/transcript-srt.mjs transcript.json > thoughts.srt`. Fast decisions leave little reading time,
+so for captioned videos record with a longer action delay (for example `--speed 3000`).
+
 > **About the local model in CI:** Playwright's Chromium does not include the on-device model, so with the
 > default `chromium` browser, `local` players fall back to the built-in bot. The `chrome` option installs
 > Google Chrome, frees disk space and downloads Gemini Nano before recording. That works on a machine with

@@ -121,6 +121,7 @@ jobs:
             recordings/results.json
             recordings/transcript.json
             recordings/transcript.md
+            recordings/thoughts.srt
             recordings/summary.md
             recordings/final.png
           if-no-files-found: warn

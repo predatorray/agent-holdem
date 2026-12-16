@@ -34,6 +34,7 @@ import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { chromeAiLaunchOptions } from './chrome-ai.mjs';
 import { renderTranscriptMd, toVideoTranscript } from './transcript-md.mjs';
+import { renderThoughtsSrt } from './transcript-srt.mjs';
 
 // ------------------------------------------------------------------ args
 const argv = process.argv.slice(2);
@@ -240,6 +241,7 @@ async function writeTranscript(tr) {
   const out = toVideoTranscript(tr, videoStartedAt);
   await writeFile(join(outDir, 'transcript.json'), JSON.stringify(out, null, 2));
   await writeFile(join(outDir, 'transcript.md'), renderTranscriptMd(out));
+  await writeFile(join(outDir, 'thoughts.srt'), renderThoughtsSrt(out));
 }
 
 const lines = [`## Agent Hold'em recording`, '', `State: **${state}** · seed \`${config.seed}\` · duration ${Math.round((Date.now() - started) / 1000)}s`, ''];
